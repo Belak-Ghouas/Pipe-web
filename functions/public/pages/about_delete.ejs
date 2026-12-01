@@ -1,32 +1,34 @@
-<!-- views/deleteAccount.ejs -->
-
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="/jquery.js" rel="stylesheet">
-    <link href="/bootstrap.min.css" rel="stylesheet">
-    <!-- Custom styles for this template -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
-    <script src="/jquery.min.js"></script>
-    <script src="/bootstrap.min.js"></script>
-    <link href="css/delete.css" rel="stylesheet"> <!-- Link to the stylesheet -->
-    <title>Delete Account</title>
+<%- include('../partials/head', { title: 'Account deletion - Sms Transfer' }) %>
 </head>
 
 <body>
-    <div class="container">
-        <h1>Instruction for requesting Account deletion</h1>
+<%- include('../partials/header') %>
+  <main class="page">
+    <div class="container-narrow prose">
+      <span class="eyebrow">Your account</span>
+      <h1>How to request deletion of your Sms Transfer account</h1>
 
-        <p>To request account deletion, users may do it by going to <a href="https://smstransfert.fr/delete">delete account </a> page, if they already can login into the application else if the users lost their credentials; they may send an email to <a href = "sms.transfer.pipe@gmail.com?subject = Account deletion">
-            sms.transfer.pipe@gmail.com
-            </a>  from the email address that is valid or registered with the app account. The email should include all necessary details (email, username....).
-        <br>
-        <br>
-        nb: We understand that you may be considering deleting your account, and we want to ensure that you are aware of the consequences. Deleting your account is a permanent action, resulting in the irreversible loss of all your data, including posts, messages, and personal information. Before proceeding, please take a moment to review our privacy policy and terms of service. If you have concerns about privacy, security, or any other issues, we encourage you to reach out to our support team first. If you still choose to proceed with account deletion, please be certain of your decision, as we won't be able to recover your data once the process is complete. Thank you for being a part of our community, and we appreciate your understanding.</p>
+      <div class="options">
+        <div class="card option">
+          <h2>If you can log in</h2>
+          <p>Go to the delete account page and confirm the deletion.</p>
+          <a class="btn btn-secondary" href="https://smstransfert.fr/delete">Open the delete account page</a>
+        </div>
+        <div class="card option">
+          <h2>If you have lost your credentials</h2>
+          <p>Send an email from the address that is registered with your Sms Transfer account. Include all necessary details (email, username...).</p>
+          <a class="btn btn-secondary" href="mailto:sms.transfer.pipe@gmail.com?subject=Account%20deletion">sms.transfer.pipe@gmail.com</a>
+        </div>
+      </div>
+
+      <p>We understand that you may be considering deleting your account, and we want to ensure that you are aware of the consequences. Deleting your account is a permanent action, resulting in the irreversible loss of all your data, including posts, messages, and personal information. Before proceeding, please take a moment to review our <a href="/cgu">privacy policy</a> and terms of service. If you have concerns about privacy, security, or any other issues, we encourage you to reach out to our support team first. If you still choose to proceed with account deletion, please be certain of your decision, as we won't be able to recover your data once the process is complete. Thank you for being a part of our community, and we appreciate your understanding.</p>
     </div>
+  </main>
+<%- include('../partials/footer') %>
 </body>
 
 </html>

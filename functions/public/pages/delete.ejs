@@ -1,37 +1,28 @@
-<!-- views/deleteAccount.ejs -->
-
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="/jquery.js" rel="stylesheet">
-    <link href="/bootstrap.min.css" rel="stylesheet">
-    <!-- Custom styles for this template -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
-    <script src="/jquery.min.js"></script>
-    <script src="/bootstrap.min.js"></script>
-    <link href="css/delete.css" rel="stylesheet"> <!-- Link to the stylesheet -->
-    <title>Delete Account</title>
+<%- include('../partials/head', { title: 'Delete account - Sms Transfer' }) %>
 </head>
 
 <body>
+<%- include('../partials/header') %>
+  <main class="page">
     <div class="container">
+      <div class="card confirm">
+        <span class="tile-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
         <h1>Delete Account</h1>
 
         <p>Are you sure you want to delete your account? This action cannot be undone.</p>
 
-        <form method="post" action="api/auth/delete">
-            <!-- Add other form fields if necessary, e.g., a password field for verification -->
-            <!-- <label for="password">Password:</label>
-            <input type="password" id="password" name="password" required> -->
-
-            <button type="submit">Delete Account</button>
+        <form method="post" action="api/auth/delete" class="confirm-actions">
+          <button type="submit" class="btn btn-danger">Delete Account</button>
+          <a href="/" class="btn btn-secondary">Cancel</a>
         </form>
-
-        <a href="/">Cancel</a>
+      </div>
     </div>
+  </main>
+<%- include('../partials/footer') %>
 </body>
 
 </html>

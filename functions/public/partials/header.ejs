@@ -1,0 +1,14 @@
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/">
+        <img src="/img/icon-192.png" alt="" width="34" height="34">
+        <span>Sms Transfer</span>
+      </a>
+      <% if (locals.loggedIn || locals.username) { %>
+      <div class="header-actions">
+        <% if (locals.username) { %><span class="user-chip"><%= username %></span><% } %>
+        <a href="/api/auth/logout" class="btn btn-secondary btn-sm">Log out</a>
+      </div>
+      <% } %>
+    </div>
+  </header>

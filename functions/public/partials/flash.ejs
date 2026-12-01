@@ -1,0 +1,6 @@
+<% const flashGroups = [['success', locals.success_msg], ['danger', locals.error_msg], ['danger', locals.error]]; %>
+    <div class="alerts"><% flashGroups.forEach(function (group) { if (group[1] && group[1] != '') { %>
+      <div class="alert alert-<%= group[0] %>" role="<%= group[0] === 'success' ? 'status' : 'alert' %>">
+        <span><%= group[1] %></span>
+        <button type="button" class="alert-close" aria-label="Dismiss" onclick="this.parentElement.remove()">&times;</button>
+      </div><% } }); %></div>
