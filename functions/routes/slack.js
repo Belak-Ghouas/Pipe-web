@@ -3,33 +3,62 @@ const router = express.Router()
 var axios = require('axios');
 const { config } = require('dotenv');
 const { data } = require('jquery');
-const SlackToken = require('../models/slack_token')
 const scope ='channels:read,chat:write:bot,groups:read'
 const sessionMiddleWare = require('../sessionmiddleware')
-const autheMiddleWare = require('../middlewares')
 const User = require('../models/user')
 const functions = require("firebase-functions");
+const jwt = require("jsonwebtoken");
+
+const STATE_PURPOSE = "slack_oauth";
+const CONNECTION_ERROR = "Technical problem , cannot retrieve connexion with slack , please retry after";
+
+// The OAuth state is a short-lived signed token, so the callback can trust which user started the flow
+// without relying on a user id that anyone could type into the URL.
+function createState(userId) {
+    return jwt.sign({ purpose: STATE_PURPOSE, userId: String(userId) }, process.env.SESSION_SECRET, { algorithm: "HS256", expiresIn: "10m" });
+}
+
+function userIdFromState(state) {
+    if (typeof state !== "string") return null;
+    try {
+        const payload = jwt.verify(state, process.env.SESSION_SECRET, { algorithms: ["HS256"] });
+        return payload.purpose === STATE_PURPOSE && typeof payload.userId === "string" ? payload.userId : null;
+    } catch (err) {
+        return null;
+    }
+}
 
 router.get('/slackcode',sessionMiddleWare.sessionState, async(req, res) => {
-    const data = { 'scope': scope, 'client_id': process.env.SLACK_CLIENT_ID, 'client_secret':process.env.SLACK_CLIENT_SECRET, 'state':req.session.userId };
+    const data = { 'scope': scope, 'client_id': process.env.SLACK_CLIENT_ID, 'state': createState(req.session.userId) };
     const query = encodeQueryData(data);
    return res.redirect(process.env.SLACK_API_CODE+query)
 });
 
 router.get('/authorization', async(req, res) => {
     const tmpCode = req.query.code
-    const state = req.query.state
-    if(state == undefined){
-        functions.logger.error("slack/authorization api , the state parameter in the query is not available query = "+req.query)
+    const userId = userIdFromState(req.query.state)
+    const sessionUserId = req.session.userId ? String(req.session.userId) : null
+    if (userId == null || (sessionUserId != null && sessionUserId !== userId)) {
+        functions.logger.error("slack/authorization api , the state parameter is missing, invalid, expired or belongs to another user")
 
         return res.status(403).send({error:"Your are not authenticated"})
     }
-    req.session.userId = state
-     functions.logger.info(req.query)
-    if (tmpCode != null) {
-     await getTokenFromSlack(tmpCode).then(value=>{
-         functions.logger.info(value)
-        User.updateOne({ _id: state }, { 
+    // The callback never logs anyone in: without an existing session the result is shown on the login page.
+    const finish = (type, message) => {
+        req.flash(type, message);
+        res.redirect(sessionUserId != null ? '/' : '/login')
+    }
+    if (tmpCode == null) {
+        functions.logger.error("emty code from slack")
+        return finish("error_msg", CONNECTION_ERROR)
+    }
+    try {
+        const value = await getTokenFromSlack(tmpCode)
+        if (!value || value.ok !== true || !value.access_token) {
+            functions.logger.error("slack refused the authorization code , error = " + (value && value.error))
+            return finish("error_msg", CONNECTION_ERROR)
+        }
+        const result = await User.updateOne({ _id: userId }, { 
             slack_access_token: value.access_token,
             slack_token_type: value.token_type,
             scope: value.scope,
@@ -50,54 +79,18 @@ router.get('/authorization', async(req, res) => {
                 token_type: value.authed_user?.token_type,
             }
 
-         }).then((obj) => {
-             functions.logger.info('Updated - ' + obj);
-             req.flash(
-                "success_msg",
-                "You are now connected to Slack, please configure your mobile app to finalize the process."
-            );
-            functions.logger.info("successfully updating the user with slack informations")
-            res.redirect('/')
-        })
-        .catch((err) => {
-            functions.logger.error("failed to get slack token , the error is "+err)
-            req.flash(
-                "error_msg",
-                "Technical problem , cannot retrieve connexion with slack , please retry after"
-            );
-            res.redirect('/') 
-        });
-      })
-    }else{
-        
-        req.flash(
-           "error_msg",
-           "Technical problem , cannot retrieve connexion with slack , please retry after"
-       );
-       functions.logger.error("emty code from slack")
-       res.redirect('/') 
+         })
+        if (!result || result.matchedCount !== 1) {
+            functions.logger.error("slack authorization succeeded but no user matches the state")
+            return finish("error_msg", CONNECTION_ERROR)
+        }
+        functions.logger.info("successfully updating the user with slack informations")
+        return finish("success_msg", "You are now connected to Slack, please configure your mobile app to finalize the process.")
+    } catch (err) {
+        functions.logger.error("failed to get slack token , the error is "+err)
+        return finish("error_msg", CONNECTION_ERROR)
     }
 });
-
-
-router.get('/slack_access_token',autheMiddleWare.authenticateToken,(req, res) =>{
-    const userId = req.user.userId
-     functions.logger.info(req.user)
-     functions.logger.info(userId)
-   
-    if(userId != null){
-         SlackToken.findOne({ pipe_user_id: userId},(error,slack_model)=>{
-            if(error) {
-             functions.logger.info(error)
-            res.status(404).json({'error':'no token for this user token'})
-            }else{
-                 functions.logger.info(slack_model)
-                res.status(200).json({'slack_access_token':slack_model.access_token}).send()
-            }
-            
-        })}
-
-})
 
 const getTokenFromSlack = async(slackCode) => {
     const headers = {

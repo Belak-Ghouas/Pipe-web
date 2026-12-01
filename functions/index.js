@@ -12,7 +12,6 @@ const express = require("express");
 require("dotenv").config();
 const path = require("path");
 const authRoute = require("./routes/auth");
-const postsRoute = require("./routes/posts");
 const slackRoute = require("./routes/slack");
 const User = require("./models/user");
 const constants = require("./utils/Constants");
@@ -71,7 +70,6 @@ app.use(function (req, res, next) {
 });
 
 app.use("/api/auth", authRoute);
-app.use("/user", postsRoute);
 app.use("/slack", slackRoute);
 
 
