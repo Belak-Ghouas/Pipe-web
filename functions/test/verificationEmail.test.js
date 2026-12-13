@@ -85,6 +85,12 @@ test("verification sends the code using Gmail, not Resend", async (t) => {
   assert.equal(transports[0].auth.user, "sms.transfer.pipe@gmail.com");
   assert.equal(message.to, "user@example.com");
   assert.match(message.text, /verification code is \d{6}/);
+  assert.ok(message.html.includes(message.text));
+  const logo = message.html.match(/<img src="([^"]+)"/);
+  assert.equal(logo?.[1],
+      "https://sms-pipe-web.web.app/img/sms-forwarder-logo.png");
+  assert.ok(message.html.indexOf("<img") > message.html.indexOf(message.text));
+  assert.doesNotMatch(message.html, /Forwarded by/);
 });
 
 test("Gmail failure clears the code and reports an error", async (t) => {

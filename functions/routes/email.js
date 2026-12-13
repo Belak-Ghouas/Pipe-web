@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const express = require("express");
+const ejs = require("ejs");
 const axios = require("axios");
 const nodemailer = require("nodemailer");
 const mongoose = require("mongoose");
@@ -31,6 +32,20 @@ function sendEmail(message, requestId) {
     timeout: 10000,
     validateStatus: () => true,
   });
+}
+
+function emailHtml(content, footerText) {
+  return `<div style="font-family:Arial,sans-serif;color:#222">
+    <div style="white-space:pre-wrap">${ejs.escapeXML(content)}</div>
+    <div style="margin-top:24px;padding-top:16px;border-top:1px solid #ddd">
+      <a href="https://sms-pipe-web.web.app/">
+        <img src="https://sms-pipe-web.web.app/img/sms-forwarder-logo.png"
+          alt="SMS Transfer" width="64" height="64"
+          style="display:block;border:0;border-radius:12px">
+      </a>
+      <p style="font-size:12px;color:#666">${ejs.escapeXML(footerText)}</p>
+    </div>
+  </div>`;
 }
 
 async function clearPendingVerification(userId, codeHash) {
@@ -129,11 +144,13 @@ async function sendVerification(req, res) {
         greetingTimeout: 10000,
         socketTimeout: 20000,
       });
+      const text = `Your verification code is ${code}. It expires in 15 minutes.`;
       const result = await transport.sendMail({
         from: `SMS Transfer <${VERIFICATION_EMAIL}>`,
         to: user.email,
         subject: "Verify your SMS Transfer email",
-        text: `Your verification code is ${code}. It expires in 15 minutes.`,
+        text,
+        html: emailHtml(text, "SMS Transfer"),
       });
       if (!result.accepted.some((address) =>
         address.toLowerCase() === user.email.toLowerCase())) {
@@ -288,6 +305,7 @@ router.post("/forward", authenticateToken, async (req, res) => {
       to: [user.email],
       subject: "Forwarded SMS",
       text: content,
+      html: emailHtml(content, "Forwarded by SMS Transfer"),
     }, `sms/${user._id}/${requestId}`);
     if (response.status >= 200 && response.status < 300 &&
         typeof response.data?.id === "string" && response.data.id) {
