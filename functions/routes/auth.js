@@ -84,7 +84,7 @@ router.post("/register", limitRequest, (req, res) => {
             newUser.save()
               .then((user) => {
                 if (req.get("X-Registration-Client") === "android") {
-                  return res.status(201).json({verificationRequired: true});
+                  return res.status(201).json(registrationVerification(user));
                 }
                 return startEmailVerification(req, res, user);
               })
@@ -97,11 +97,22 @@ router.post("/register", limitRequest, (req, res) => {
           } else if (user.requiresEmailVerification &&
               user.verifiedEmail !== user.email) {
             if (req.get("X-Registration-Client") === "android") {
-              return res.status(409).json({
-                error: {
-                  errorCode: 2003,
-                  message: "Recover this unverified account on the website",
-                },
+              return bcrypt.compare(person.password, user.password, (error, match) => {
+                if (error) {
+                  functions.logger.error("Could not resume registration", {name: error.name});
+                  return res.status(503).json({
+                    error: {errorCode: 1000, message: "Could not check account"},
+                  });
+                }
+                if (match) {
+                  return res.status(200).json(registrationVerification(user));
+                }
+                return res.status(409).json({
+                  error: {
+                    errorCode: 2003,
+                    message: "Recover this unverified account on the website",
+                  },
+                });
               });
             }
             return startEmailVerification(req, res, user, {
@@ -127,6 +138,66 @@ router.post("/register", limitRequest, (req, res) => {
     });
   }
 });
+
+function registrationVerification(user) {
+  return {
+    verificationRequired: true,
+    verificationToken: jwt.sign({
+      purpose: "registration_verification",
+      userId: String(user._id),
+    }, process.env.ACCESS_TOKEN_SECRET, {expiresIn: "30m"}),
+  };
+}
+
+router.post("/mobile/verify/start", limitRequest, async (req, res) => {
+  const {email, password} = req.body || {};
+  if (typeof email !== "string" || typeof password !== "string" ||
+      !email.trim() || !password) {
+    return res.status(400).json({
+      error: {errorCode: 2000, message: "Email and password are required"},
+    });
+  }
+  try {
+    const user = await User.findOne({email});
+    if (!user || !await bcrypt.compare(password, user.password)) {
+      return res.status(401).json({
+        error: {errorCode: 2001, message: "Incorrect email or password"},
+      });
+    }
+    if (!user.requiresEmailVerification || user.verifiedEmail === user.email) {
+      return res.status(409).json({
+        error: {errorCode: 2004, message: "Account is already verified. Sign in"},
+      });
+    }
+    return res.status(200).json(registrationVerification(user));
+  } catch (error) {
+    functions.logger.error("Could not resume verification", {name: error.name});
+    return res.status(503).json({
+      error: {errorCode: 1000, message: "Could not resume verification"},
+    });
+  }
+});
+
+function requireRegistrationVerification(req, res, next) {
+  const token = req.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
+  if (!token) {
+    return res.status(401).json({error: "Verification session required"});
+  }
+  jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, {algorithms: ["HS256"]},
+      (error, payload) => {
+        if (error || payload?.purpose !== "registration_verification" ||
+            typeof payload.userId !== "string") {
+          return res.status(401).json({error: "Verification session expired"});
+        }
+        req.user = {userId: payload.userId};
+        return next();
+      });
+}
+
+router.post("/mobile/verify/send", limitRequest, requireRegistrationVerification,
+    emailVerification.sendVerification);
+router.post("/mobile/verify/confirm", requireRegistrationVerification,
+    emailVerification.confirmVerification);
 
 function startEmailVerification(req, res, user, recovery) {
   delete req.session.userId;

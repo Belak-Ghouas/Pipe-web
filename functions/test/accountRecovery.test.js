@@ -4,6 +4,7 @@ const {test} = require("node:test");
 const express = require("express");
 const bcrypt = require("bcrypt");
 const mongoose = require("mongoose");
+const jwt = require("jsonwebtoken");
 const User = require("../models/user");
 const auth = require("../routes/auth");
 
@@ -108,5 +109,11 @@ test("an email owner can reclaim only an unverified account", async (t) => {
   existing = null;
   const newRegistration = await mobileRegistration();
   assert.equal(newRegistration.status, 201);
-  assert.deepEqual(await newRegistration.json(), {verificationRequired: true});
+  const pending = await newRegistration.json();
+  assert.equal(pending.verificationRequired, true);
+  const payload = jwt.verify(pending.verificationToken, "test-secret");
+  assert.equal(payload.purpose, "registration_verification");
+  assert.equal(typeof payload.userId, "string");
+  assert.equal(payload.exp - payload.iat, 30 * 60);
+  assert.equal(payload.data, undefined);
 });
