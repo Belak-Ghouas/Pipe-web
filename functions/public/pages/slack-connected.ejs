@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<%- include('../partials/head', { title: 'Slack connected - Sms Transfer' }) %>
+</head>
+<body>
+  <main class="auth">
+    <div class="card auth-card">
+      <img class="auth-logo" src="/img/icon-192.png" alt="" width="64" height="64">
+      <h1>Slack connected</h1>
+      <p class="muted">Return to the Sms Transfer app to finish setting up your forwarding rule.</p>
+      <p id="app-return" hidden>
+        <a id="open-app" class="btn btn-primary btn-block">Open Sms Transfer</a>
+        <span class="muted">If the app does not open automatically, tap the button.</span>
+      </p>
+      <p class="auth-alt"><a href="https://play.google.com/store/apps/details?id=com.sms.pipe">Get the Android app</a></p>
+      <p class="auth-alt"><a href="/">Continue on the website</a></p>
+    </div>
+  </main>
+  <script>
+    if (/Android/i.test(navigator.userAgent)) {
+      const fallback = new URL("/slack/connected?manual=1", window.location.origin);
+      const appLink = "intent://slack-connected#Intent;scheme=smstransfer;" +
+        "package=com.sms.pipe;S.browser_fallback_url=" +
+        encodeURIComponent(fallback.href) + ";end";
+      const openApp = document.getElementById("open-app");
+      openApp.href = appLink;
+      document.getElementById("app-return").hidden = false;
+      if (new URLSearchParams(window.location.search).get("manual") !== "1") {
+        window.location.replace(appLink);
+      }
+    }
+  </script>
+</body>
+</html>

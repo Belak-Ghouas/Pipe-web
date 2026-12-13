@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<%- include('../partials/head', { title: 'Verify email - Sms Transfer' }) %>
+</head>
+<body>
+  <main class="auth">
+    <div class="card auth-card">
+      <h1>Verify your email</h1>
+      <p class="muted">Send a code to your account email and enter it below.</p>
+      <button id="send" type="button" class="btn btn-primary btn-block">Send code</button>
+      <form id="verify" class="form">
+        <div class="field">
+          <label for="code">Six-digit code</label>
+          <input id="code" class="input" inputmode="numeric" pattern="[0-9]{6}"
+                 maxlength="6" autocomplete="one-time-code" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Verify</button>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p class="auth-alt"><a href="/login">Back to login</a></p>
+    </div>
+  </main>
+  <script>
+    const csrf = <%- JSON.stringify(csrf).replace(/</g, '\\u003c') %>;
+    const status = document.getElementById("status");
+    const sendButton = document.getElementById("send");
+    const form = document.getElementById("verify");
+
+    async function request(path, data) {
+      const response = await fetch(path, {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-Verification-CSRF": csrf},
+        body: JSON.stringify(data),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Verification failed");
+      return body;
+    }
+
+    sendButton.addEventListener("click", async () => {
+      sendButton.disabled = true;
+      try {
+        const result = await request("/api/auth/verify/send", {});
+        if (result.verified) window.location.assign("/login");
+        else status.textContent = "Code sent. Check your email.";
+      } catch (error) {
+        status.textContent = error.message || "Could not send the code.";
+      } finally {
+        sendButton.disabled = false;
+      }
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try {
+        await request("/api/auth/verify/confirm", {
+          code: document.getElementById("code").value,
+        });
+        window.location.assign("/login");
+      } catch (error) {
+        status.textContent = error.message || "Could not verify the code.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

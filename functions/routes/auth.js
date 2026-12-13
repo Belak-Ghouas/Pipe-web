@@ -2,6 +2,9 @@ const express = require("express");
 const router = express.Router();
 const User = require("../models/user");
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
+const emailVerification = require("./email");
+const {limitRequest} = require("../services/requestLimit");
 const rounds = 10;
 
 const jwt = require("jsonwebtoken");
@@ -11,7 +14,6 @@ const authController = require('../controllers/authController')
 router.post("/login", (req, res) => {
   User.findOne({ email: req.body.email })
     .then((user) => {
-      functions.logger.info("user =" + user);
       if (!user) {
         req.flash(
           "error_msg",
@@ -23,6 +25,9 @@ router.post("/login", (req, res) => {
           if (error) return res.status(500).json(error);
 
           if (match) {
+            if (user.requiresEmailVerification && user.verifiedEmail !== user.email) {
+              return startEmailVerification(req, res, user);
+            }
             const token = generateToken({ email: user.email, userId: user._id });
             res.set({
               "Authorization": "bearer " + token,
@@ -33,6 +38,9 @@ router.post("/login", (req, res) => {
             res.body = { token: token };
             req.session.userId = user._id;
             req.session.username = user.username;
+            delete req.session.pendingVerificationUserId;
+            delete req.session.verificationCsrf;
+            delete req.session.verificationRecovery;
             functions.logger.info("logged in successfully try to redirect to '/' with the session " + req.session.userId + " " + req.session.username)
             return res.redirect("/");
           } else {
@@ -56,54 +64,114 @@ router.post("/login", (req, res) => {
     });
 });
 
-router.post("/register", (req, res) => {
-  functions.logger.info(req.body);
-  person = { username: req.body.username, email: req.body.email, password: req.body.password };
+router.post("/register", limitRequest, (req, res) => {
+  const person = { username: req.body.username, email: req.body.email, password: req.body.password };
   if (areFieldsCorrect(person)) {
     bcrypt.hash(person.password, rounds, (error, hash) => {
-      if (error) return res.status(500).json(error);
+      if (error) return res.status(500).json({
+        error: {errorCode: 1000, message: "Could not create account"}
+      });
 
       User.findOne({ email: req.body.email })
         .then((user) => {
           if (user == null) {
-            const newUser = User({ email: person.email, password: hash, username: person.username });
+            const newUser = User({
+              email: person.email,
+              password: hash,
+              username: person.username,
+              requiresEmailVerification: true,
+            });
             newUser.save()
               .then((user) => {
-                req.flash(
-                  "success_msg",
-                  "registred successfully , please logIn"
-                );
-                return res.redirect("/login");
+                if (req.get("X-Registration-Client") === "android") {
+                  return res.status(201).json({verificationRequired: true});
+                }
+                return startEmailVerification(req, res, user);
               })
               .catch((error) => {
-                req.flash(
-                  "error_msg",
-                  "Unknown error"
-                );
-                return res.redirect("/register");
+                functions.logger.error("Could not save registration", {name: error.name});
+                return res.status(500).json({
+                  error: {errorCode: 1000, message: "Could not create account"}
+                });
               });
+          } else if (user.requiresEmailVerification &&
+              user.verifiedEmail !== user.email) {
+            if (req.get("X-Registration-Client") === "android") {
+              return res.status(409).json({
+                error: {
+                  errorCode: 2003,
+                  message: "Recover this unverified account on the website",
+                },
+              });
+            }
+            return startEmailVerification(req, res, user, {
+              password: hash,
+              username: person.username,
+            });
           } else {
-            res.status(201).json("Use another email adress");
+            return res.status(409).json({
+              error: {errorCode: 2004, message: "An account already exists"}
+            });
           }
+        })
+        .catch((error) => {
+          functions.logger.error("Could not check registration", {name: error.name});
+          return res.status(503).json({
+            error: {errorCode: 1000, message: "Could not create account"}
+          });
         });
     });
   } else {
-    req.flash(
-      "error_msg",
-      "fields are incorrect"
-    );
-    return res.redirect("/register");
+    return res.status(400).json({
+      error: {errorCode: 2000, message: "Invalid registration details"}
+    });
   }
 });
+
+function startEmailVerification(req, res, user, recovery) {
+  delete req.session.userId;
+  delete req.session.username;
+  req.session.pendingVerificationUserId = String(user._id);
+  req.session.verificationCsrf = crypto.randomBytes(32).toString("hex");
+  if (recovery) req.session.verificationRecovery = recovery;
+  else delete req.session.verificationRecovery;
+  return res.redirect("/api/auth/verify");
+}
 
 
 router.get("/logout", (req, res) => {
   if (req.session) {
     delete req.session.userId;
+    delete req.session.pendingVerificationUserId;
+    delete req.session.verificationCsrf;
+    delete req.session.verificationRecovery;
   }
   req.flash("success_msg", "Your are logged out successfully");
   res.redirect("/login");
 });
+
+function requirePendingVerification(req, res, next) {
+  const userId = req.session.pendingVerificationUserId;
+  const expected = req.session.verificationCsrf;
+  const provided = req.get("X-Verification-CSRF");
+  if (!userId || !expected || typeof provided !== "string" ||
+      !/^[a-f0-9]{64}$/.test(provided) ||
+      !crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected))) {
+    return res.status(403).json({error: "Verification session expired"});
+  }
+  req.user = {userId};
+  req.verificationRecovery = req.session.verificationRecovery;
+  return next();
+}
+
+router.get("/verify", (req, res) => {
+  if (!req.session.pendingVerificationUserId || !req.session.verificationCsrf) {
+    return res.redirect("/login");
+  }
+  return res.render("pages/verify-email", {csrf: req.session.verificationCsrf});
+});
+router.post("/verify/send", limitRequest, requirePendingVerification, emailVerification.sendVerification);
+router.post("/verify/confirm", requirePendingVerification, emailVerification.confirmVerification);
 
 router.post("/register", (req, res) => {
   // res.redirect('/register')
@@ -131,11 +199,9 @@ function generateToken(user) {
 
 
 function areFieldsCorrect(newUser) {
-  return !(isUndefindOrEmpty(newUser.username) || isUndefindOrEmpty(newUser.email) || isUndefindOrEmpty(newUser.password));
-}
-
-function isUndefindOrEmpty(field) {
-  return (field == undefined || field == "");
+  return [newUser.username, newUser.email, newUser.password]
+    .every((value) => typeof value === "string" && value.trim().length > 0) &&
+    newUser.email.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(newUser.email);
 }
 
 

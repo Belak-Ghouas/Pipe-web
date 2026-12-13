@@ -16,7 +16,6 @@ exports.login = (email, password) => {
 
     User.findOne({ email: email })
       .then((user) => {
-        functions.logger.info("user =" + user);
         if (!user) {
           functions.logger.error("Incorrect email or password! Please check and try again.");
           return reject(constants.USER_NOT_FOUND_ERROR);
@@ -25,6 +24,9 @@ exports.login = (email, password) => {
             if (error) return reject(constants.WRONG_EMAIL_OR_PASSWORD_ERROR);
 
             if (match) {
+              if (user.requiresEmailVerification && user.verifiedEmail !== user.email) {
+                return reject(constants.EMAIL_UNVERIFIED_ERROR);
+              }
               const token = generateToken({ email: user.email, userId: user._id });
               functions.logger.info("mobile logged in successfully")
               const userOb = user.toObject()

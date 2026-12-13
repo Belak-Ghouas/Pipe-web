@@ -13,6 +13,18 @@ const model = mongoose.Schema({
     type: String,
     required: true,
   },
+  verifiedEmail: String,
+  requiresEmailVerification: {type: Boolean, default: false},
+  emailVerification: {
+    type: {
+      codeHash: String,
+      expiresAt: Date,
+      requestedAt: Date,
+      attempts: Number,
+      pendingCodeHash: String,
+    },
+    select: false,
+  },
   slack_access_token: String,
   slack_token_type: String,
   scope: [String],

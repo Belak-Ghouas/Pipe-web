@@ -13,6 +13,7 @@ require("dotenv").config();
 const path = require("path");
 const authRoute = require("./routes/auth");
 const slackRoute = require("./routes/slack");
+const emailRoute = require("./routes/email");
 const User = require("./models/user");
 const constants = require("./utils/Constants");
 var axios = require('axios');
@@ -71,6 +72,7 @@ app.use(function (req, res, next) {
 
 app.use("/api/auth", authRoute);
 app.use("/slack", slackRoute);
+app.use("/mobile/email", emailRoute.router);
 
 
 app.get("/", sessionMiddleWare.sessionState, function (req, res) {
@@ -208,6 +210,13 @@ app.post("/mobile/login", (req, res) => {
           }
         });
         break;
+      case constants.EMAIL_UNVERIFIED_ERROR:
+        return res.status(403).json({
+          error: {
+            errorCode: constants.EMAIL_UNVERIFIED_ERROR,
+            message: "Verify your email on the website before signing in"
+          }
+        });
 
       case constants.INTERNAL_ERROR:
         return res.status(500).json({
@@ -301,8 +310,15 @@ db.on("error", (err) => {
 });
 db.once("open", () => {
   functions.logger.info("DB started successfully");
+  db.collection("email_quotas").createIndex(
+    { expiresAt: 1 }, { expireAfterSeconds: 0 }
+  ).catch((error) => {
+    functions.logger.error("Could not configure email quota cleanup", { name: error.name });
+  });
 });
 
 app.listen(3000);
 
-exports.app = functions.https.onRequest(app);
+exports.app = functions.runWith({
+  secrets: ["RESEND_API_KEY", "GMAIL_APP_PASSWORD"],
+}).https.onRequest(app);

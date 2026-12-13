@@ -11,6 +11,7 @@ const jwt = require("jsonwebtoken");
 
 const STATE_PURPOSE = "slack_oauth";
 const CONNECTION_ERROR = "Technical problem , cannot retrieve connexion with slack , please retry after";
+const CONNECTED_PAGE_LIFETIME_MS = 5 * 60 * 1000;
 
 // The OAuth state is a short-lived signed token, so the callback can trust which user started the flow
 // without relying on a user id that anyone could type into the URL.
@@ -32,6 +33,15 @@ router.get('/slackcode',sessionMiddleWare.sessionState, async(req, res) => {
     const data = { 'scope': scope, 'client_id': process.env.SLACK_CLIENT_ID, 'state': createState(req.session.userId) };
     const query = encodeQueryData(data);
    return res.redirect(process.env.SLACK_API_CODE+query)
+});
+
+router.get('/connected', (req, res) => {
+    if (!req.session.slackConnectedUntil || req.session.slackConnectedUntil < Date.now()) {
+        return res.redirect(req.session.userId ? "/" : "/login");
+    }
+    res.set("Cache-Control", "no-store");
+    res.set("Referrer-Policy", "no-referrer");
+    return res.render("pages/slack-connected");
 });
 
 router.get('/authorization', async(req, res) => {
@@ -85,7 +95,8 @@ router.get('/authorization', async(req, res) => {
             return finish("error_msg", CONNECTION_ERROR)
         }
         functions.logger.info("successfully updating the user with slack informations")
-        return finish("success_msg", "You are now connected to Slack, please configure your mobile app to finalize the process.")
+        req.session.slackConnectedUntil = Date.now() + CONNECTED_PAGE_LIFETIME_MS;
+        return res.redirect("/slack/connected");
     } catch (err) {
         functions.logger.error("failed to get slack token , the error is "+err)
         return finish("error_msg", CONNECTION_ERROR)
