@@ -20,6 +20,7 @@ exports.authenticateToken = function (req, res, next) {
         return res.status(401).json({error: "Sign-in token required"});
       }
       req.user = user.data;
+      req.token = token;
       next();
     });
   }

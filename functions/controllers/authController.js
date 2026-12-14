@@ -7,6 +7,42 @@ const functions = require("firebase-functions");
 const constants = require("../utils/Constants");
 
 
+exports.mobileUser = (req, res) => {
+  const userId = req.user.userId;
+  if (userId == undefined) {
+    functions.logger.error("user id is undefined");
+    return res.status(401).json({
+      error: {
+        errorCode: constants.USER_NOT_FOUND_ERROR,
+        message: "User not found",
+      },
+    });
+  }
+
+  User.findOne({_id: userId})
+    .then((user) => {
+      if (!user) {
+        functions.logger.error("user not found in the database");
+        return res.status(401).json({
+          error: {
+            errorCode: constants.USER_NOT_FOUND_ERROR,
+            message: "User not found",
+          },
+        });
+      }
+      functions.logger.info("mobile user refresh successfully with token");
+      const response = user.toObject();
+      response._id = user._id.toString();
+      delete response.password;
+      delete response.__v;
+      res.set("Cache-Control", "no-store");
+      return res.status(200).json({token: req.token, user: response});
+    }).catch((error) => {
+      functions.logger.info("error database =" + error);
+      return res.status(401).send("user is not found in database");
+    });
+};
+
 exports.login = (email, password) => {
   return new Promise((resolve, reject) => {
     if (email == undefined || password == undefined) {

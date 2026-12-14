@@ -139,42 +139,8 @@ app.get("/mobile/slack/internal", (req, res) => {
 
 });
 
-app.get("/mobile/user", autheMiddleWare.authenticateToken, (req, res) => {
-  const userId = req.user.userId
-  if (userId == undefined) {
-    functions.logger.error("user id is undefined" + req.session.username + " " + req.session.toString());
-    return res.status(401).json({
-      error: {
-        errorCode: constants.USER_NOT_FOUND_ERROR,
-        message: "User not found"
-      }
-    });
-  }
-
-  User.findOne({ _id: userId })
-    .then((user) => {
-      if (!user) {
-        functions.logger.error("user not found on the database for this id " + req.session.userId);
-        return res.status(401).json({
-          error: {
-            errorCode: constants.USER_NOT_FOUND_ERROR,
-            message: "User not found"
-          }
-        });
-      } else {
-        functions.logger.info("mobile user refresh successfully with token");
-        const response = user.toObject();
-        response._id = user._id.toString()
-        delete response["password"]
-        delete response.__v
-        return res.status(200).json({ user: response });
-      }
-    }).catch((error) => {
-      functions.logger.info("error database =" + error);
-
-      return res.status(401).send("user is not found in database");
-    });
-})
+app.get("/mobile/user", autheMiddleWare.authenticateToken,
+  authController.mobileUser);
 
 
 app.post("/mobile/login", (req, res) => {
