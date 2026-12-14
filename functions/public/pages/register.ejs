@@ -2,15 +2,15 @@
 <html lang="en">
 
 <head>
-<%- include('../partials/head', { title: 'Sign up - Sms Transfer' }) %>
+<%- include('../partials/head', { title: 'Sign up - SMS Forwarder' }) %>
 </head>
 
 <body>
   <main class="auth">
     <div class="card auth-card">
-      <img class="auth-logo" src="/img/icon-192.png" alt="" width="64" height="64">
+      <img class="auth-logo" src="/img/sms-forwarder-logo.png" alt="" width="64" height="64">
       <h1>Create your account</h1>
-      <p class="muted">Sign up to connect Slack to the Sms Transfer app.</p>
+      <p class="muted">Sign up to connect Slack to the SMS Forwarder app.</p>
       <p class="muted">If your email has an unverified registration, enter a new username and password here. They will replace the old details only after you verify your email.</p>
 <%- include('../partials/flash') %>
       <form class="form" action="/api/auth/register" method="post" onsubmit="return checkForm();">

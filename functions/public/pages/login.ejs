@@ -2,15 +2,15 @@
 <html lang="en">
 
 <head>
-<%- include('../partials/head', { title: 'Log in - Sms Transfer' }) %>
+<%- include('../partials/head', { title: 'Log in - SMS Forwarder' }) %>
 </head>
 
 <body>
   <main class="auth">
     <div class="card auth-card">
-      <img class="auth-logo" src="/img/icon-192.png" alt="" width="64" height="64">
-      <h1>Log in to Sms Transfer</h1>
-      <p class="muted">Connect your Slack workspace to the Sms Transfer app.</p>
+      <img class="auth-logo" src="/img/sms-forwarder-logo.png" alt="" width="64" height="64">
+      <h1>Log in to SMS Forwarder</h1>
+      <p class="muted">Connect your Slack workspace to the SMS Forwarder app.</p>
 <%- include('../partials/flash') %>
       <form class="form" action="/api/auth/login" method="post">
         <div class="field">
