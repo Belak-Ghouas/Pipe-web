@@ -7,6 +7,7 @@
       <% if (locals.loggedIn || locals.username) { %>
       <div class="header-actions">
         <% if (locals.username) { %><span class="user-chip"><%= username %></span><% } %>
+        <a href="/google/link" class="btn btn-secondary btn-sm">Link Google</a>
         <a href="/api/auth/logout" class="btn btn-secondary btn-sm">Log out</a>
       </div>
       <% } %>

@@ -7,6 +7,7 @@ const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const User = require("../models/user");
 const auth = require("../routes/auth");
+const {EMAIL_COLLATION} = require("../services/accountEmailIndex");
 
 test("an email owner can reclaim only an unverified account", async (t) => {
   const previousSecret = process.env.ACCESS_TOKEN_SECRET;
@@ -33,8 +34,17 @@ test("an email owner can reclaim only an unverified account", async (t) => {
     callback(null, `hash:${password}`);
   });
   let existing = user;
-  t.mock.method(User, "findOne", async () => existing);
+  t.mock.method(User, "findOne", async (query, projection, options) => {
+    assert.deepEqual(options.collation, EMAIL_COLLATION);
+    return existing;
+  });
+  let duplicateOnSave = false;
   t.mock.method(User.prototype, "save", async function() {
+    if (duplicateOnSave) {
+      const error = new Error("duplicate");
+      error.code = 11000;
+      throw error;
+    }
     return this;
   });
   t.mock.method(User, "findById", () => ({select: async () => user}));
@@ -116,4 +126,9 @@ test("an email owner can reclaim only an unverified account", async (t) => {
   assert.equal(typeof payload.userId, "string");
   assert.equal(payload.exp - payload.iat, 30 * 60);
   assert.equal(payload.data, undefined);
+
+  duplicateOnSave = true;
+  const concurrentRegistration = await mobileRegistration();
+  assert.equal(concurrentRegistration.status, 409);
+  assert.equal((await concurrentRegistration.json()).error.errorCode, 2004);
 });

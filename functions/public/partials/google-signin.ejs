@@ -1,0 +1,8 @@
+<% if (locals.googleClientId) { %>
+<div class="google-signin" data-client-id="<%= googleClientId %>" data-action="<%= googleAction %>">
+  <div class="google-button"></div>
+  <p class="google-error field-error" role="alert"></p>
+</div>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="/js/google-signin.js" defer></script>
+<% } %>

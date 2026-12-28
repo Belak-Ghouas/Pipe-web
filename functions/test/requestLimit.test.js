@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const {test} = require("node:test");
 const mongoose = require("mongoose");
-const {limitRequest} = require("../services/requestLimit");
+const {limitRequest, limitGoogleRequest} = require("../services/requestLimit");
 
 test("registration and verification share a limit per IP", async (t) => {
   const previous = process.env.ACCESS_TOKEN_SECRET;
@@ -44,6 +44,13 @@ test("registration and verification share a limit per IP", async (t) => {
   assert.equal(res.code, 429);
   assert.equal(counts.size, 1);
   assert.ok(![...counts.keys()][0].includes("198.51.100.2"));
+  let googleAllowed = 0;
+  for (let i = 0; i < 31; i++) {
+    await limitGoogleRequest(req, res, () => googleAllowed++);
+  }
+  assert.equal(googleAllowed, 30);
+  assert.equal(res.code, 429);
+  assert.equal(counts.size, 2);
 });
 
 test("rate limiting fails closed if the database is unavailable", async (t) => {

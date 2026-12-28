@@ -628,6 +628,24 @@ svg {
   margin-bottom: 1.25rem;
 }
 
+.google-signin {
+  margin-top: 1rem;
+}
+
+.google-button {
+  display: flex;
+  justify-content: center;
+  min-height: 40px;
+}
+
+.google-error {
+  margin: 0.5rem 0 0;
+}
+
+.google-error:empty {
+  display: none;
+}
+
 .auth-alt {
   margin: 1.25rem 0 0;
   color: var(--muted);

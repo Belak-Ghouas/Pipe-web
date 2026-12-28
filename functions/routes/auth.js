@@ -5,6 +5,7 @@ const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 const emailVerification = require("./email");
 const {limitRequest} = require("../services/requestLimit");
+const {EMAIL_COLLATION} = require("../services/accountEmailIndex");
 const rounds = 10;
 
 const jwt = require("jsonwebtoken");
@@ -72,7 +73,7 @@ router.post("/register", limitRequest, (req, res) => {
         error: {errorCode: 1000, message: "Could not create account"}
       });
 
-      User.findOne({ email: req.body.email })
+      User.findOne({ email: req.body.email }, null, {collation: EMAIL_COLLATION})
         .then((user) => {
           if (user == null) {
             const newUser = User({
@@ -89,6 +90,11 @@ router.post("/register", limitRequest, (req, res) => {
                 return startEmailVerification(req, res, user);
               })
               .catch((error) => {
+                if (error.code === 11000) {
+                  return res.status(409).json({
+                    error: {errorCode: 2004, message: "An account already exists"}
+                  });
+                }
                 functions.logger.error("Could not save registration", {name: error.name});
                 return res.status(500).json({
                   error: {errorCode: 1000, message: "Could not create account"}

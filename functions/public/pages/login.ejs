@@ -23,6 +23,7 @@
         </div>
         <button type="submit" class="btn btn-primary btn-block">Log in</button>
       </form>
+      <%- include('../partials/google-signin', { googleAction: 'sign-in' }) %>
       <p class="auth-alt">Not registered? <a href="/register">Create an account</a></p>
     </div>
     <p class="auth-foot"><a href="/cgu">Privacy policy</a></p>

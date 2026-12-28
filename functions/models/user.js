@@ -14,6 +14,7 @@ const model = mongoose.Schema({
     required: true,
   },
   verifiedEmail: String,
+  googleSubject: {type: String, select: false},
   requiresEmailVerification: {type: Boolean, default: false},
   emailVerification: {
     type: {

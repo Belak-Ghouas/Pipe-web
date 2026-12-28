@@ -12,6 +12,7 @@ const express = require("express");
 require("dotenv").config();
 const path = require("path");
 const authRoute = require("./routes/auth");
+const googleRoute = require("./routes/google");
 const slackRoute = require("./routes/slack");
 const emailRoute = require("./routes/email");
 const User = require("./models/user");
@@ -67,10 +68,12 @@ app.use(function (req, res, next) {
   res.locals.error = req.flash("error");
   res.locals.loggedIn = Boolean(req.session && req.session.userId);
   res.locals.username = res.locals.loggedIn ? req.session.username : undefined;
+  res.locals.googleClientId = process.env.GOOGLE_WEB_CLIENT_ID || "";
   next();
 });
 
 app.use("/api/auth", authRoute);
+app.use("/api/google", googleRoute);
 app.use("/slack", slackRoute);
 app.use("/mobile/email", emailRoute.router);
 
@@ -88,6 +91,10 @@ app.get("/login", (req, res) => {
   } else {
     res.render("pages/login");
   }
+});
+
+app.get("/google/link", sessionMiddleWare.sessionState, (req, res) => {
+  res.render("pages/link-google");
 });
 
 app.get("/mobile/slack/internal", (req, res) => {

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<%- include('../partials/head', { title: 'Link Google - SMS Forwarder' }) %>
+</head>
+<body>
+<%- include('../partials/header') %>
+<main class="auth">
+  <div class="card auth-card">
+    <h1>Link Google</h1>
+    <p>Link a Google account to sign in to this SMS Forwarder account.
+      Your account email and email forwarding address will not change.</p>
+    <%- include('../partials/google-signin', { googleAction: 'link' }) %>
+    <% if (!locals.googleClientId) { %><p>Google sign-in is not configured.</p><% } %>
+  </div>
+</main>
+</body>
+</html>

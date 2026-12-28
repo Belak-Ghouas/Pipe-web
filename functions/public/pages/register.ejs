@@ -33,6 +33,7 @@
         </div>
         <button id="register" type="submit" class="btn btn-primary btn-block" disabled>Register</button>
       </form>
+      <%- include('../partials/google-signin', { googleAction: 'sign-in' }) %>
       <p class="auth-alt">Already registered? <a href="/login">Log in</a></p>
     </div>
     <p class="auth-foot"><a href="/cgu">Privacy policy</a></p>

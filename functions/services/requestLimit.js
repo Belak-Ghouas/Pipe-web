@@ -7,6 +7,14 @@ const WINDOW_MS = 60 * 60 * 1000;
 const LIMIT = 10;
 
 async function limitRequest(req, res, next) {
+  return applyLimit(req, res, next, "", LIMIT);
+}
+
+async function limitGoogleRequest(req, res, next) {
+  return applyLimit(req, res, next, "google:", 30);
+}
+
+async function applyLimit(req, res, next, scope, limit) {
   const forwarded = req.get("X-Forwarded-For");
   const ip = forwarded ? forwarded.split(",").pop().trim() : req.ip;
   if (!net.isIP(ip) || !process.env.ACCESS_TOKEN_SECRET) {
@@ -19,7 +27,7 @@ async function limitRequest(req, res, next) {
       .update(`${ip}:${window}`).digest("hex");
   try {
     await mongoose.connection.collection("email_quotas").updateOne(
-        {_id: `rate:${key}`, count: {$lt: LIMIT}},
+        {_id: `rate:${scope}${key}`, count: {$lt: limit}},
         {
           $inc: {count: 1},
           $setOnInsert: {expiresAt: new Date((window + 2) * WINDOW_MS)},
@@ -38,4 +46,4 @@ async function limitRequest(req, res, next) {
   }
 }
 
-module.exports = {limitRequest};
+module.exports = {limitRequest, limitGoogleRequest};

@@ -1,4 +1,5 @@
 .env
+functions/.env.sms-pipe-web
 node_modules
 requests.rest
 /.idea/
